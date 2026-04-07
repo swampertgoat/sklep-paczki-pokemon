@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<title>Sklep z paczkami pokemonow</title>
+
+<style>
+body {
+  font-family: Arial;
+  margin: 0;
+  background: #0f172a;
+  color: white;
+}
+
+#promocja {
+  margin: 20px;
+  padding: 15px;
+  background: #22c55e;
+  color: black;
+  border-radius: 10px;
+  font-weight: bold;
+  text-align: center;
+}
+
+header {
+  padding: 20px;
+}
+
+#panel {
+  padding: 20px;
+  display: flex;
+  gap: 10px;
+}
+
+#produkty {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: 20px;
+  margin-right: 300px;
+}
+
+.produkt {
+  background: #1e293b;
+  padding: 15px;
+  width: 180px;
+  border-radius: 10px;
+  text-align: center;
+  transition: 0.2s;
+}
+
+.produkt:hover {
+  transform: scale(1.05);
+}
+
+#koszyk {
+  position: fixed;
+  right: 10px;
+  top: 10px;
+  width: 250px;
+  background: rgba(0,0,0,0.8);
+  padding: 15px;
+  border-radius: 10px;
+}
+
+input, select {
+  padding: 8px;
+  border-radius: 6px;
+  border: none;
+}
+
+button {
+  margin-top: 5px;
+  padding: 6px;
+  border: none;
+  border-radius: 6px;
+  background: #38bdf8;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #0ea5e9;
+}
+
+.success {
+  color: lightgreen;
+}
+</style>
+
+</head>
+<body>
+
+<header>
+<h1>Sklep z paczkami pokemonow</h1>
+<div id="promocja">
+🔥 Promocja! Użyj kodu <b>RABAT10</b> i zgarnij 10 zł zniżki!
+</div>
+</header>
+
+<div id="panel">
+<input type="text" id="szukaj" placeholder="Szukaj...">
+<select id="filtr">
+<option value="all">Wszystko</option>
+<option value="SeriaA">Seria A</option>
+<option value="SeriaB">Seria B</option>
+</select>
+</div>
+
+<h2 style="padding-left:20px;">Produkty</h2>
+<div id="produkty"></div>
+
+<div id="koszyk">
+<h3>Koszyk (<span id="licznik">0</span>)</h3>
+<ul id="lista"></ul>
+<input type="text" id="kupon" placeholder="Kod rabatowy">
+<button id="zastosuj">Zastosuj</button>
+<p id="wiadomosc" class="success"></p>
+<p>Suma: <span id="suma">0</span> zł</p>
+<button id="zamow">Zamów</button>
+</div>
+
+<script>
+
+var produkty = [
+  {id:1, nazwa:"Shining Revelry", cena:150, kategoria:"SeriaA"},
+  {id:2, nazwa:"Secluded Springs", cena:120, kategoria:"SeriaA"},
+  {id:3, nazwa:"Crimson Blaze", cena:70, kategoria:"SeriaB"},
+  {id:4, nazwa:"Mega Shine", cena:60, kategoria:"SeriaB"},
+  {id:5, nazwa:"Genetic Apex", cena:160, kategoria:"SeriaA"},
+  {id:6, nazwa:"Mega Rising", cena:90, kategoria:"SeriaB"},
+  {id:7, nazwa:"Deluxe Pack EX", cena:240, kategoria:"SeriaA"}
+];
+
+var koszyk = [];
+var rabat = 0;
+
+var produkty_div = document.getElementById("produkty");
+var lista = document.getElementById("lista");
+var suma_span = document.getElementById("suma");
+var licznik = document.getElementById("licznik");
+var szukaj = document.getElementById("szukaj");
+var filtr = document.getElementById("filtr");
+var kupon = document.getElementById("kupon");
+var wiadomosc = document.getElementById("wiadomosc");
+
+function pokaz_produkty(lista_produktow) {
+  produkty_div.innerHTML = "";
+
+  for (var i=0; i<lista_produktow.length; i++) {
+    var p = lista_produktow[i];
+
+    var div = document.createElement("div");
+    div.className = "produkt";
+
+    div.innerHTML =
+      "<h4>" + p.nazwa + "</h4>" +
+      "<p>" + p.cena + " zl</p>" +
+      "<button data-id='" + p.id + "'>Dodaj</button>";
+
+    produkty_div.appendChild(div);
+  }
+}
+
+function pokaz_koszyk() {
+  lista.innerHTML = "";
+
+  if (koszyk.length === 0) {
+    lista.innerHTML = "<li>Pusty koszyk</li>";
+  }
+
+  var suma = 0;
+
+  for (var i=0; i<koszyk.length; i++) {
+    var item = koszyk[i];
+
+    suma += item.cena * item.ilosc;
+
+    var li = document.createElement("li");
+
+    li.innerHTML =
+      item.nazwa + " (" + item.ilosc + ")" +
+      "<button data-id='"+item.id+"' class='plus'>+</button>" +
+      "<button data-id='"+item.id+"' class='minus'>-</button>" +
+      "<button data-id='"+item.id+"' class='usun'>X</button>";
+
+    lista.appendChild(li);
+  }
+
+  suma_span.textContent = suma - rabat;
+  licznik.textContent = koszyk.length;
+}
+
+produkty_div.addEventListener("click", function(event) {
+  if (event.target.tagName === "BUTTON") {
+
+    var id = parseInt(event.target.getAttribute("data-id"));
+
+    var produkt = null;
+    for (var i=0; i<produkty.length; i++) {
+      if (produkty[i].id === id) produkt = produkty[i];
+    }
+
+    var znaleziony = null;
+    for (var i=0; i<koszyk.length; i++) {
+      if (koszyk[i].id === id) znaleziony = koszyk[i];
+    }
+
+    if (znaleziony) {
+      znaleziony.ilosc++;
+    } else {
+      koszyk.push({
+        id: produkt.id,
+        nazwa: produkt.nazwa,
+        cena: produkt.cena,
+        ilosc: 1
+      });
+    }
+
+    wiadomosc.textContent = "Dodano!";
+    pokaz_koszyk();
+  }
+});
+
+lista.addEventListener("click", function(event) {
+
+  var id = parseInt(event.target.getAttribute("data-id"));
+
+  for (var i=0; i<koszyk.length; i++) {
+    if (koszyk[i].id === id) {
+
+      if (event.target.classList.contains("plus")) koszyk[i].ilosc++;
+      if (event.target.classList.contains("minus")) koszyk[i].ilosc--;
+      if (event.target.classList.contains("usun")) koszyk.splice(i,1);
+
+      if (koszyk[i] && koszyk[i].ilosc <= 0) koszyk.splice(i,1);
+    }
+  }
+
+  pokaz_koszyk();
+});
+
+function filtruj() {
+  var tekst = szukaj.value.toLowerCase();
+  var kat = filtr.value;
+
+  var wynik = [];
+
+  for (var i=0; i<produkty.length; i++) {
+    var p = produkty[i];
+
+    if (p.nazwa.toLowerCase().indexOf(tekst) === -1) continue;
+    if (kat !== "all" && p.kategoria !== kat) continue;
+
+    wynik.push(p);
+  }
+
+  pokaz_produkty(wynik);
+}
+
+szukaj.addEventListener("input", filtruj);
+filtr.addEventListener("change", filtruj);
+
+document.getElementById("zastosuj").addEventListener("click", function() {
+  if (kupon.value === "RABAT10") {
+    rabat = 10;
+    wiadomosc.textContent = "Rabat aktywny";
+  } else {
+    wiadomosc.textContent = "Zly kod";
+  }
+  pokaz_koszyk();
+});
+document.getElementById("zamow").addEventListener("click", function() {
+
+  if (koszyk.length === 0) {
+    alert("Koszyk jest pusty!");
+    return;
+  }
+
+  alert("Zamowienie zlozone! Dziekujemy za zakupy ");
+
+  koszyk = [];
+  rabat = 0;
+  kupon.value = "";
+  wiadomosc.textContent = "";
+
+  pokaz_koszyk();
+});
+
+pokaz_produkty(produkty);
+pokaz_koszyk();
+</script>
+</body>
+</html>
